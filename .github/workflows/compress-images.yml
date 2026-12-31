@@ -1,0 +1,49 @@
+name: Resize and Compress Images
+
+on:
+  push:
+    branches:
+      - main # Change to 'master' if your default branch uses that name
+    paths:
+      - '**.jpg'
+      - '**.jpeg'
+      - '**.png'
+      - '**.webp'
+      - '**.avif'
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    # Prevents an infinite loop when the bot commits the optimized images
+    if: "!contains(github.event.head_commit.message, 'chore: optimize images')"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
+      - name: Resize images wider than 1920px
+        run: |
+          find . -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" -o -iname "*.avif" \) \
+            -not -path "./.git/*" \
+            -exec mogrify -resize '1920x>' {} +
+
+      - name: Compress images
+        uses: calibreapp/image-actions@main
+        with:
+          compressOnly: true
+          jpegQuality: '85'
+          pngQuality: '80'
+          webpQuality: '85'
+          avifQuality: '75'
+
+      - name: Commit optimized images
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@https://github.com"
+          git add -A
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: optimize images" && git push)
